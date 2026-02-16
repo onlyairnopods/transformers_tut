@@ -67,6 +67,7 @@ def prepare_model_and_optimizer():
 def evaluate(model, validloader, accelerator: Accelerator):
     model.eval()
     acc_num = 0
+    # 使用 stage 3 时 用 torch.inference_mode() 会报错
     with torch.no_grad():
         for batch in validloader:
             output = model(**batch)

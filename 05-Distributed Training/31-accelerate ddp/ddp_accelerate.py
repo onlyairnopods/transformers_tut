@@ -40,7 +40,7 @@ def prepare_dataloader():
         inputs["labels"] = torch.tensor(labels)
         return inputs
 
-    trainloader = DataLoader(trainset, batch_size=32, collate_fn=collate_func, shuffle=True)
+    trainloader = DataLoader(trainset, batch_size=32, collate_fn=collate_func, shuffle=True) # 不需要自己写sampler了
     validloader = DataLoader(validset, batch_size=64, collate_fn=collate_func, shuffle=False)
 
     return trainloader, validloader
@@ -62,6 +62,7 @@ def evaluate(model, validloader, accelerator: Accelerator):
         for batch in validloader:
             output = model(**batch)
             pred = torch.argmax(output.logits, dim=-1)
+            # update
             pred, refs = accelerator.gather_for_metrics((pred, batch["labels"]))
             acc_num += (pred.long() == refs.long()).float().sum()
     return acc_num / len(validloader.dataset)
@@ -75,13 +76,16 @@ def train(model, optimizer, trainloader, validloader, accelerator: Accelerator, 
             optimizer.zero_grad()
             output = model(**batch)
             loss = output.loss
+            # DDP训练需要调用accelerator.backward()来反向传播loss
             accelerator.backward(loss)
             optimizer.step()
             if global_step % log_step == 0:
+                # update
                 loss = accelerator.reduce(loss, "mean")
                 accelerator.print(f"ep: {ep}, global_step: {global_step}, loss: {loss.item()}")
             global_step += 1
         acc = evaluate(model, validloader, accelerator)
+        # update
         accelerator.print(f"ep: {ep}, acc: {acc}")
 
 

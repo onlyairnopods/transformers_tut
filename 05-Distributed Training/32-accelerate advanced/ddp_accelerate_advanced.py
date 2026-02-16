@@ -85,7 +85,7 @@ def train(model, optimizer, trainloader, validloader, accelerator: Accelerator, 
 
     if resume is not None:
         accelerator.load_state(resume)
-        steps_per_epoch = math.ceil(len(trainloader) / accelerator.gradient_accumulation_steps)
+        steps_per_epoch = math.ceil(len(trainloader) / accelerator.gradient_accumulation_steps) # 一轮多少步
         resume_step = global_step = int(resume.split("step_")[-1])
         resume_epoch = resume_step // steps_per_epoch
         resume_step -= resume_epoch * steps_per_epoch
@@ -116,6 +116,10 @@ def train(model, optimizer, trainloader, validloader, accelerator: Accelerator, 
                     if global_step % 50 == 0 and global_step != 0:
                         accelerator.print(f"save checkpoint -> step_{global_step}")
                         accelerator.save_state(accelerator.project_dir + f"/step_{global_step}")
+                        
+                        # acelerator 不能直接 save_model()：
+                        # 它不保存 config 文件，只保存模型参数
+                        # 而且对 PEFT 的模型支持不好，会将完整模型保存
                         accelerator.unwrap_model(model).save_pretrained(
                             save_directory=accelerator.project_dir + f"/step_{global_step}/model",
                             is_main_process=accelerator.is_main_process,

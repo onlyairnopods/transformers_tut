@@ -1,6 +1,7 @@
 compute_environment: LOCAL_MACHINE
 debug: false
 deepspeed_config:
+  # 两种配置方式，一种是直接在yaml里写，另一种是通过deepspeed_config_file指定一个json文件
   gradient_accumulation_steps: 2
   offload_optimizer_device: none
   offload_param_device: none

@@ -56,7 +56,11 @@ import torch
 from torch.utils.data import random_split
 
 
-trainset, validset = random_split(dataset, lengths=[0.9, 0.1], generator=torch.Generator().manual_seed(42))
+trainset, validset = random_split(
+    dataset, 
+    lengths=[0.9, 0.1], 
+    generator=torch.Generator().manual_seed(42) # 需要保证每个进程内数据划分是一致的
+)
 len(trainset), len(validset)
 
 # %%
@@ -126,6 +130,7 @@ def evaluate():
             output = model(**batch)
             pred = torch.argmax(output.logits, dim=-1)
             acc_num += (pred.long() == batch["labels"].long()).float().sum()
+    # 这里需要将acc_num进行all_reduce，得到所有GPU上的acc_num的和，然后再除以总的样本数，得到最终的准确率
     dist.all_reduce(acc_num)
     return acc_num / len(validset)
 
@@ -133,6 +138,7 @@ def train(epoch=3, log_step=100):
     global_step = 0
     for ep in range(epoch):
         model.train()
+        # 这里需要调用trainloader.sampler.set_epoch(ep)，让每个epoch的数据划分都是不同的，否则每个epoch的数据划分都是一样的
         trainloader.sampler.set_epoch(ep)
         for batch in trainloader:
             if torch.cuda.is_available():
@@ -143,6 +149,7 @@ def train(epoch=3, log_step=100):
             loss.backward()
             optimizer.step()
             if global_step % log_step == 0:
+                # 这里需要将loss进行all_reduce，得到所有GPU上的loss的平均值，然后再打印出来
                 dist.all_reduce(loss, op=dist.ReduceOp.AVG)
                 print_rank_0(f"ep: {ep}, global_step: {global_step}, loss: {loss.item()}")
             global_step += 1
